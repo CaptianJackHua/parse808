@@ -1,0 +1,52 @@
+import { decodeDownlinkPassthrough, decodeUplinkPassthrough } from '../custom-f0';
+import { decodeBatchLocation, decodeLocationBody, decodeVehicleControlResponse } from '../location';
+import { parseTerminalParameterBody } from '../terminal-params';
+import type { MessageDefinition } from '../types';
+import {
+  decodeAuthentication,
+  decodeCameraCommand,
+  decodeCameraResponse,
+  decodeGeneralResponse,
+  decodeMultimedia,
+  decodeQueryParameters,
+  decodeRegistration,
+  decodeRegistrationResponse,
+  decodeServerTime,
+  decodeTerminalAttributes,
+  decodeTerminalControl,
+  decodeTextMessage,
+  decodeUndefinedBody,
+  decodeVehicleControl,
+  emptyBody,
+} from './standard';
+
+export const standardDecoders: Record<number, NonNullable<MessageDefinition['decode']>> = {
+  0x0001: (body) => decodeGeneralResponse(body, false),
+  0x8001: (body) => decodeGeneralResponse(body, true),
+  0x0002: emptyBody,
+  0x0003: emptyBody,
+  0x0004: emptyBody,
+  0x8004: decodeServerTime,
+  0x0100: decodeRegistration,
+  0x8100: decodeRegistrationResponse,
+  0x0102: decodeAuthentication,
+  0x0104: (body) => parseTerminalParameterBody(body, true),
+  0x0200: decodeLocationBody,
+  0x0500: decodeVehicleControlResponse,
+  0x0704: decodeBatchLocation,
+  0x0801: decodeMultimedia,
+  0x0805: decodeCameraResponse,
+  0x0900: decodeUplinkPassthrough,
+  0x1003: (body) => decodeUndefinedBody(body, '终端上传音视频属性'),
+  0x8103: (body) => parseTerminalParameterBody(body, false),
+  0x8104: emptyBody,
+  0x8105: decodeTerminalControl,
+  0x8106: decodeQueryParameters,
+  0x8107: emptyBody,
+  0x0107: decodeTerminalAttributes,
+  0x8300: decodeTextMessage,
+  0x8500: decodeVehicleControl,
+  0x8801: decodeCameraCommand,
+  0x8900: decodeDownlinkPassthrough,
+  0x9003: emptyBody,
+};
