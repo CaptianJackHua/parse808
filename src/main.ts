@@ -5,6 +5,7 @@ import { createDetails, createEmptyDetails } from './details';
 import { normalizeHex } from './protocol/codec';
 import { parseFrame } from './protocol/frame';
 import type { ParseResult } from './protocol/types';
+import { mountWorkbench } from './workbench';
 
 const sampleFrame = '7E 00 02 00 00 00 00 00 12 34 56 00 01 73 7E';
 const pageSize = 12;
@@ -38,6 +39,10 @@ app.innerHTML = `
       <button id="batchTab" class="workspace-tab" type="button" aria-selected="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
         批量日志解析
+      </button>
+      <button id="workbenchTab" class="workspace-tab" type="button" aria-selected="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6h6v6m0-6-8 8M10 6H5v13h13v-5"/></svg>
+        联调工作台
       </button>
     </nav>
 
@@ -120,6 +125,8 @@ app.innerHTML = `
         </section>
       </div>
     </section>
+
+    <section id="workbenchPanel" class="tab-panel" hidden></section>
   </main>
   <footer class="app-footer"><span>JT808 Message Analyzer</span><span>协议定义依据 JT/T 808 V5.6 · 所有数据仅在本地处理</span></footer>
   <dialog id="detailDialog" class="detail-dialog">
@@ -144,14 +151,20 @@ const dialogResult = $<HTMLDivElement>('#dialogResult');
 let batchRecords: BatchRecord[] = [];
 let currentPage = 1;
 
-function switchTab(tab: 'single' | 'batch'): void {
-  const single = tab === 'single';
-  $<HTMLButtonElement>('#singleTab').classList.toggle('active', single);
-  $<HTMLButtonElement>('#batchTab').classList.toggle('active', !single);
-  $<HTMLButtonElement>('#singleTab').setAttribute('aria-selected', String(single));
-  $<HTMLButtonElement>('#batchTab').setAttribute('aria-selected', String(!single));
-  $<HTMLElement>('#singlePanel').hidden = !single;
-  $<HTMLElement>('#batchPanel').hidden = single;
+type TabKey = 'single' | 'batch' | 'workbench';
+
+function switchTab(tab: TabKey): void {
+  const tabs: { key: TabKey; button: string; panel: string }[] = [
+    { key: 'single', button: '#singleTab', panel: '#singlePanel' },
+    { key: 'batch', button: '#batchTab', panel: '#batchPanel' },
+    { key: 'workbench', button: '#workbenchTab', panel: '#workbenchPanel' },
+  ];
+  for (const item of tabs) {
+    const active = item.key === tab;
+    $<HTMLButtonElement>(item.button).classList.toggle('active', active);
+    $<HTMLButtonElement>(item.button).setAttribute('aria-selected', String(active));
+    $<HTMLElement>(item.panel).hidden = !active;
+  }
 }
 
 function updateByteCounter(): void {
@@ -226,12 +239,16 @@ function textCell(text: string, className = ''): HTMLTableCellElement {
   return cell;
 }
 
-function openRecord(record: BatchRecord): void {
+function openDetails(result: ParseResult, sourceText: string): void {
   const source = document.createElement('div');
   source.className = 'record-source';
-  source.textContent = `日志第 ${record.sourceLine} 行 · ${record.timestamp} · 日志方向 ${record.direction}`;
-  dialogResult.replaceChildren(source, createDetails(record.result));
+  source.textContent = sourceText;
+  dialogResult.replaceChildren(source, createDetails(result));
   detailDialog.showModal();
+}
+
+function openRecord(record: BatchRecord): void {
+  openDetails(record.result, `日志第 ${record.sourceLine} 行 · ${record.timestamp} · 日志方向 ${record.direction}`);
 }
 
 function renderBatchTable(): void {
@@ -368,6 +385,16 @@ function resetBatch(): void {
 
 $<HTMLButtonElement>('#singleTab').addEventListener('click', () => switchTab('single'));
 $<HTMLButtonElement>('#batchTab').addEventListener('click', () => switchTab('batch'));
+$<HTMLButtonElement>('#workbenchTab').addEventListener('click', () => switchTab('workbench'));
+$<HTMLElement>('#workbenchPanel').append(mountWorkbench({
+  onSendToParser: (hex) => {
+    hexInput.value = hex;
+    updateByteCounter();
+    switchTab('single');
+    parseSingle();
+  },
+  onOpenDetails: openDetails,
+}));
 $<HTMLButtonElement>('#parseButton').addEventListener('click', parseSingle);
 $<HTMLButtonElement>('#exampleButton').addEventListener('click', loadExample);
 $<HTMLButtonElement>('#clearButton').addEventListener('click', clearSingle);
